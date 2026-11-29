@@ -1,0 +1,1880 @@
+
+
+============================================================
+FILE: 01_Data_Inspection.py
+============================================================
+
+
+import pandas as pd
+from pathlib import Path
+
+# Original dataset location
+file_path = Path(
+    r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+)
+
+# Load all sheets
+sheets = pd.read_excel(file_path, sheet_name=None)
+
+print("TOTAL SHEETS:", len(sheets))
+
+# Inspect each sheet
+for sheet_name, df in sheets.items():
+
+    print("\n" + "=" * 60)
+    print("SHEET:", sheet_name)
+    print("=" * 60)
+
+    print("Rows and Columns:", df.shape)
+
+    print("\nColumn Names:")
+    print(df.columns.tolist())
+
+    print("\nData Types:")
+    print(df.dtypes)
+
+    print("\nMissing Values:")
+    print(df.isnull().sum())
+
+    print("\nDuplicate Rows:", df.duplicated().sum())
+
+    print("\nFirst 5 Records:")
+    print(df.head())
+
+
+
+============================================================
+FILE: 02_Duplicate_Investigation.py
+============================================================
+
+
+import pandas as pd
+from pathlib import Path
+
+# Dataset location
+file_path = Path(
+    r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+)
+
+# Load procurement sheets
+h1 = pd.read_excel(file_path, sheet_name="Procurement_H1")
+h2 = pd.read_excel(file_path, sheet_name="Procurement_H2")
+
+# Check duplicates in H1
+print("\n========== PROCUREMENT H1 ==========")
+
+duplicates_h1 = h1[h1.duplicated(keep=False)]
+
+print("Duplicate records:", len(duplicates_h1))
+print(duplicates_h1.to_string(index=False))
+
+# Check duplicates in H2
+print("\n========== PROCUREMENT H2 ==========")
+
+duplicates_h2 = h2[h2.duplicated(keep=False)]
+
+print("Duplicate records:", len(duplicates_h2))
+print(duplicates_h2.to_string(index=False))
+
+# Check duplicate PO Line IDs
+print("\n========== DUPLICATE PO LINE IDS ==========")
+
+print("H1 duplicate IDs:", h1["PO_Line_ID"].duplicated().sum())
+print("H2 duplicate IDs:", h2["PO_Line_ID"].duplicated().sum())
+
+# Check IDs appearing in both sheets
+print("\n========== CROSS-SHEET ID CHECK ==========")
+
+common_ids = set(h1["PO_Line_ID"]) & set(h2["PO_Line_ID"])
+
+print("IDs appearing in both sheets:", len(common_ids))
+print(sorted(common_ids))
+
+print("\nDuplicate investigation completed.")
+
+
+
+============================================================
+FILE: 03_Remove_Duplicates.py
+============================================================
+
+
+import pandas as pd
+from pathlib import Path
+
+# Original dataset
+file_path = Path(
+    r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+)
+
+# Output folder
+output_folder = file_path.parent.parent / "cleaned"
+output_folder.mkdir(parents=True, exist_ok=True)
+
+# Load all sheets
+sheets = pd.read_excel(file_path, sheet_name=None)
+
+# Store cleaning results
+cleaning_results = []
+
+# Clean only the procurement sheets
+for sheet_name in ["Procurement_H1", "Procurement_H2"]:
+
+    df = sheets[sheet_name]
+
+    before = len(df)
+
+    # Remove exact duplicate rows
+    df = df.drop_duplicates()
+
+    after = len(df)
+
+    removed = before - after
+
+    # Update the sheet
+    sheets[sheet_name] = df
+
+    cleaning_results.append({
+        "Sheet": sheet_name,
+        "Original_Rows": before,
+        "Duplicates_Removed": removed,
+        "Remaining_Rows": after
+    })
+
+# Save a separate cleaned workbook
+output_file = output_folder / "Supply_Chain_Procurement_Cleaned.xlsx"
+
+with pd.ExcelWriter(output_file, engine="openpyxl") as writer:
+
+    for sheet_name, df in sheets.items():
+        df.to_excel(writer, sheet_name=sheet_name, index=False)
+
+# Display results
+print("\n========== DUPLICATE CLEANING REPORT ==========")
+
+for result in cleaning_results:
+    print(result)
+
+print("\nCleaned workbook saved at:")
+print(output_file)
+
+
+
+
+============================================================
+FILE: 04_Missing_Value_Analysis.py
+============================================================
+
+
+import pandas as pd
+
+# Original dataset location
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+
+# Load all sheets
+workbook = pd.ExcelFile(file_path)
+
+print("=" * 60)
+print("MISSING VALUE INVESTIGATION")
+print("=" * 60)
+
+for sheet in workbook.sheet_names:
+
+    # Skip README because it contains project documentation
+    if sheet == "README":
+        continue
+
+    df = pd.read_excel(file_path, sheet_name=sheet)
+
+    # Treat empty or whitespace-only cells as missing
+    df = df.replace(r"^\s*$", pd.NA, regex=True)
+
+    missing = df.isna().sum()
+    missing_columns = missing[missing > 0]
+
+    print(f"\nSHEET: {sheet}")
+    print("-" * 50)
+
+    if missing_columns.empty:
+        print("No missing values found.")
+    else:
+        print("Columns containing missing values:")
+
+        for column, count in missing_columns.items():
+            print(f"{column}: {count} missing values")
+
+            missing_rows = df[df[column].isna()].index + 2
+            print("Excel row numbers:", list(missing_rows))
+
+print("\nInvestigation completed.")
+
+
+
+
+============================================================
+FILE: 05_Missing_Value_Details.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+
+print("=" * 60)
+print("MISSING VALUE DETAIL INVESTIGATION")
+print("=" * 60)
+
+# Check missing Payment Terms
+for sheet in ["Procurement_H1", "Procurement_H2"]:
+
+    df = pd.read_excel(file_path, sheet_name=sheet)
+
+    missing = df[df["Payment_Terms"].isna()].copy()
+
+    print(f"\n{sheet} - MISSING PAYMENT TERMS")
+    print("-" * 50)
+
+    missing["Excel_Row"] = missing.index + 2
+
+    print(missing[
+        ["Excel_Row", "PO_Line_ID", "PO_ID",
+         "Supplier_ID", "Payment_Terms", "PO_Status"]
+    ].to_string(index=False))
+
+
+# Check missing Delivery Dates
+df = pd.read_excel(
+    file_path,
+    sheet_name="Logistics_Shipments"
+)
+
+missing = df[df["Actual_Delivery_Date"].isna()].copy()
+
+print("\nLOGISTICS - MISSING DELIVERY DATES")
+print("-" * 50)
+
+missing["Excel_Row"] = missing.index + 2
+
+print(missing[
+    ["Excel_Row", "Shipment_ID", "PO_Line_ID",
+     "Dispatch_Date", "Shipment_Status",
+     "Actual_Delivery_Date"]
+].to_string(index=False))
+
+print("\nShipment status breakdown:")
+print(missing["Shipment_Status"].value_counts(dropna=False))
+
+print("\nInvestigation completed.")
+
+
+
+============================================================
+FILE: 06_Payment_Terms_Investigation.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+
+h1 = pd.read_excel(file_path, sheet_name="Procurement_H1")
+h2 = pd.read_excel(file_path, sheet_name="Procurement_H2")
+
+df = pd.concat([h1, h2], ignore_index=True)
+
+print("=" * 60)
+print("PAYMENT TERMS INVESTIGATION")
+print("=" * 60)
+
+# Find records with missing payment terms
+missing = df[df["Payment_Terms"].isna()]
+
+for index, row in missing.iterrows():
+
+    print("\nMissing Record:")
+    print("PO_Line_ID:", row["PO_Line_ID"])
+    print("PO_ID:", row["PO_ID"])
+    print("Supplier_ID:", row["Supplier_ID"])
+
+    # Check other records for the same purchase order
+    same_po = df[
+        (df["PO_ID"] == row["PO_ID"]) &
+        (df["Payment_Terms"].notna())
+    ]
+
+    print("\nOther payment terms in same PO:")
+    if len(same_po) > 0:
+        print(same_po[
+            ["PO_Line_ID", "Payment_Terms"]
+        ].to_string(index=False))
+    else:
+        print("No matching records found.")
+
+    # Check payment terms used by the same supplier
+    same_supplier = df[
+        (df["Supplier_ID"] == row["Supplier_ID"]) &
+        (df["Payment_Terms"].notna())
+    ]
+
+    print("\nSupplier payment term history:")
+    print(same_supplier["Payment_Terms"].value_counts())
+
+print("\nInvestigation completed.")
+
+
+
+============================================================
+FILE: 07_Category_Investigation.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+
+df = pd.read_excel(
+    file_path,
+    sheet_name="Logistics_Shipments"
+)
+
+print("=" * 60)
+print("CATEGORY STANDARDIZATION INVESTIGATION")
+print("=" * 60)
+
+# Investigate shipment status
+print("\nSHIPMENT STATUS VALUES")
+print("-" * 40)
+
+print(df["Shipment_Status"].value_counts(dropna=False))
+
+# Investigate transport mode
+print("\nTRANSPORT MODE VALUES")
+print("-" * 40)
+
+print(df["Transport_Mode"].value_counts(dropna=False))
+
+# Compare values after ignoring capitalization
+print("\nNORMALIZED SHIPMENT STATUS")
+print("-" * 40)
+
+print(df["Shipment_Status"].str.strip().str.lower().value_counts())
+
+print("\nNORMALIZED TRANSPORT MODE")
+print("-" * 40)
+
+print(df["Transport_Mode"].str.strip().str.lower().value_counts())
+
+print("\nInvestigation completed.")
+
+
+
+
+============================================================
+FILE: 08_Standardize_Categories.py
+============================================================
+
+
+import pandas as pd
+
+input_file = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\cleaned\Supply_Chain_Procurement_Cleaned.xlsx"
+
+output_file = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\cleaned\Supply_Chain_Procurement_Cleaned_v2.xlsx"
+
+# Read every sheet from the existing cleaned workbook
+sheets = pd.read_excel(input_file, sheet_name=None)
+
+# Select the logistics sheet
+df = sheets["Logistics_Shipments"].copy()
+
+# Standardize shipment status
+df["Shipment_Status"] = (
+    df["Shipment_Status"].str.strip().str.title()
+)
+
+# Standardize transport mode
+df["Transport_Mode"] = (
+    df["Transport_Mode"].str.strip().str.title()
+)
+
+# Put the updated sheet back into the workbook
+sheets["Logistics_Shipments"] = df
+
+# Save all sheets into a new workbook
+with pd.ExcelWriter(output_file, engine="openpyxl") as writer:
+    for sheet_name, sheet_data in sheets.items():
+        sheet_data.to_excel(
+            writer,
+            sheet_name=sheet_name,
+            index=False
+        )
+
+print("CATEGORY STANDARDIZATION COMPLETED")
+print("-" * 45)
+
+print("\nShipment Status:")
+print(df["Shipment_Status"].value_counts())
+
+print("\nTransport Mode:")
+print(df["Transport_Mode"].value_counts())
+
+print("\nTotal shipment records:", len(df))
+print("\nNew cleaned workbook saved successfully.")
+print(output_file)
+
+
+
+
+============================================================
+FILE: 09_Numeric_Data_Investigation.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+
+sheets_to_check = ["Procurement_H1", "Procurement_H2"]
+
+columns_to_check = [
+    "Contract_Unit_Price_INR",
+    "Actual_Unit_Price_INR"
+]
+
+for sheet_name in sheets_to_check:
+
+    df = pd.read_excel(file_path, sheet_name=sheet_name)
+
+    print("\n" + "=" * 60)
+    print("SHEET:", sheet_name)
+    print("=" * 60)
+
+    for column in columns_to_check:
+
+        print("\nCOLUMN:", column)
+        print("-" * 40)
+
+        # Convert values temporarily to numeric for investigation
+        numeric_values = pd.to_numeric(
+            df[column],
+            errors="coerce"
+        )
+
+        # Values that exist but could not be converted
+        invalid_values = df[
+            df[column].notna() & numeric_values.isna()
+        ][column]
+
+        print("Original data type:", df[column].dtype)
+        print("Total records:", len(df))
+        print("Missing values:", df[column].isna().sum())
+        print("Successfully converted:", numeric_values.notna().sum())
+        print("Invalid non-numeric values:", len(invalid_values))
+
+        if len(invalid_values) > 0:
+            print("\nExamples of invalid values:")
+            print(invalid_values.value_counts().head(10))
+
+        print("\nSample values:")
+        print(df[column].dropna().head(10).tolist())
+
+print("\nNumeric data investigation completed.")
+
+
+
+============================================================
+FILE: 10_Numeric_Data_Issue_Details.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+
+for sheet_name in ["Procurement_H1", "Procurement_H2"]:
+
+    df = pd.read_excel(file_path, sheet_name=sheet_name)
+
+    # Find values that cannot be converted directly to numbers
+    numeric_values = pd.to_numeric(
+        df["Actual_Unit_Price_INR"],
+        errors="coerce"
+    )
+
+    invalid_rows = df[
+        df["Actual_Unit_Price_INR"].notna()
+        & numeric_values.isna()
+    ]
+
+    print("\n" + "=" * 60)
+    print("SHEET:", sheet_name)
+    print("=" * 60)
+
+    if len(invalid_rows) > 0:
+
+        print(
+            invalid_rows[
+                [
+                    "PO_Line_ID",
+                    "PO_ID",
+                    "Supplier_ID",
+                    "Contract_Unit_Price_INR",
+                    "Actual_Unit_Price_INR"
+                ]
+            ].to_string(index=False)
+        )
+
+        print("\nExcel row numbers:")
+
+        for index in invalid_rows.index:
+            print(index + 2)
+
+print("\nInvestigation completed.")
+
+
+
+
+============================================================
+FILE: 11_Fix_Numeric_Data.py
+============================================================
+
+
+import pandas as pd
+
+input_file = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\cleaned\Supply_Chain_Procurement_Cleaned_v2.xlsx"
+
+output_file = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\cleaned\Supply_Chain_Procurement_Cleaned_v3.xlsx"
+
+# Load all sheets
+sheets = pd.read_excel(input_file, sheet_name=None)
+
+# Correct actual unit prices in both procurement sheets
+for sheet_name in ["Procurement_H1", "Procurement_H2"]:
+
+    df = sheets[sheet_name].copy()
+
+    df["Actual_Unit_Price_INR"] = pd.to_numeric(
+        df["Actual_Unit_Price_INR"]
+        .astype(str)
+        .str.replace(",", "", regex=False),
+        errors="raise"
+    )
+
+    sheets[sheet_name] = df
+
+    print("\n", sheet_name)
+    print("Data type:", df["Actual_Unit_Price_INR"].dtype)
+    print("Total records:", len(df))
+    print("Missing values:", df["Actual_Unit_Price_INR"].isna().sum())
+
+# Save all sheets into a new workbook
+with pd.ExcelWriter(output_file, engine="openpyxl") as writer:
+
+    for sheet_name, df in sheets.items():
+        df.to_excel(
+            writer,
+            sheet_name=sheet_name,
+            index=False
+        )
+
+print("\nNUMERIC DATA CLEANING COMPLETED")
+print("New workbook saved:")
+print(output_file)
+
+
+
+
+============================================================
+FILE: 12_Date_Validation.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+
+print("=" * 65)
+print("DATE VALIDATION INVESTIGATION")
+print("=" * 65)
+
+# 1. Check procurement dates
+for sheet_name in ["Procurement_H1", "Procurement_H2"]:
+
+    df = pd.read_excel(file_path, sheet_name=sheet_name)
+
+    print("\nSHEET:", sheet_name)
+    print("-" * 50)
+
+    for column in ["Order_Date", "Promised_Date"]:
+
+        dates = pd.to_datetime(df[column], errors="coerce")
+
+        invalid = df[df[column].notna() & dates.isna()]
+
+        print("\nColumn:", column)
+        print("Original data type:", df[column].dtype)
+        print("Missing dates:", df[column].isna().sum())
+        print("Invalid dates:", len(invalid))
+
+    # Check promised date before order date
+    order_dates = pd.to_datetime(df["Order_Date"], errors="coerce")
+    promised_dates = pd.to_datetime(df["Promised_Date"], errors="coerce")
+
+    invalid_sequence = df[
+        order_dates.notna()
+        & promised_dates.notna()
+        & (promised_dates < order_dates)
+    ]
+
+    print("\nPromised dates before order dates:", len(invalid_sequence))
+
+    if len(invalid_sequence) > 0:
+        print(
+            invalid_sequence[
+                ["PO_Line_ID", "Order_Date", "Promised_Date"]
+            ].to_string(index=False)
+        )
+
+# 2. Check logistics dates
+df = pd.read_excel(file_path, sheet_name="Logistics_Shipments")
+
+print("\n" + "=" * 65)
+print("LOGISTICS SHIPMENTS")
+print("=" * 65)
+
+for column in ["Dispatch_Date", "Actual_Delivery_Date"]:
+
+    dates = pd.to_datetime(df[column], errors="coerce")
+
+    invalid = df[df[column].notna() & dates.isna()]
+
+    print("\nColumn:", column)
+    print("Original data type:", df[column].dtype)
+    print("Missing dates:", df[column].isna().sum())
+    print("Invalid dates:", len(invalid))
+
+# Check delivery before dispatch
+dispatch_dates = pd.to_datetime(df["Dispatch_Date"], errors="coerce")
+delivery_dates = pd.to_datetime(df["Actual_Delivery_Date"], errors="coerce")
+
+invalid_sequence = df[
+    dispatch_dates.notna()
+    & delivery_dates.notna()
+    & (delivery_dates < dispatch_dates)
+]
+
+print("\nDelivery dates before dispatch dates:", len(invalid_sequence))
+
+if len(invalid_sequence) > 0:
+    print(
+        invalid_sequence[
+            [
+                "Shipment_ID",
+                "PO_Line_ID",
+                "Dispatch_Date",
+                "Actual_Delivery_Date",
+                "Shipment_Status"
+            ]
+        ].to_string(index=False)
+    )
+
+print("\nDate validation investigation completed.")
+
+
+
+
+============================================================
+FILE: 13_Date_Anomaly_Details.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+
+# Load procurement sheets
+h1 = pd.read_excel(file_path, sheet_name="Procurement_H1")
+h2 = pd.read_excel(file_path, sheet_name="Procurement_H2")
+
+procurement = pd.concat([h1, h2], ignore_index=True)
+
+# Load shipment data
+shipments = pd.read_excel(
+    file_path,
+    sheet_name="Logistics_Shipments"
+)
+
+# Identify the four suspicious shipments
+shipment_ids = [
+    "SHP000006",
+    "SHP000147",
+    "SHP000605",
+    "SHP001160"
+]
+
+details = shipments[
+    shipments["Shipment_ID"].isin(shipment_ids)
+].copy()
+
+# Add procurement information
+details = details.merge(
+    procurement[
+        [
+            "PO_Line_ID",
+            "PO_ID",
+            "Order_Date",
+            "Promised_Date",
+            "Supplier_ID",
+            "PO_Status"
+        ]
+    ],
+    on="PO_Line_ID",
+    how="left"
+)
+
+print("=" * 75)
+print("DELIVERY DATE ANOMALY INVESTIGATION")
+print("=" * 75)
+
+columns = [
+    "Shipment_ID",
+    "PO_Line_ID",
+    "PO_ID",
+    "Order_Date",
+    "Promised_Date",
+    "Dispatch_Date",
+    "Actual_Delivery_Date",
+    "Supplier_ID",
+    "PO_Status",
+    "Shipment_Status"
+]
+
+print(details[columns].to_string(index=False))
+
+print("\nInvestigation completed.")
+
+
+
+============================================================
+FILE: 14_Quantity_Validation.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+
+df = pd.read_excel(
+    file_path,
+    sheet_name="Quantity_Log"
+)
+
+print("=" * 60)
+print("QUANTITY VALIDATION INVESTIGATION")
+print("=" * 60)
+
+# Check the structure
+print("\nDATA TYPES")
+print(df.dtypes)
+
+print("\nTOTAL RECORDS:", len(df))
+
+# Check missing values
+print("\nMISSING VALUES")
+print(df.isna().sum())
+
+# Check quantity types
+print("\nQUANTITY TYPE COUNTS")
+print(df["Quantity_Type"].value_counts(dropna=False))
+
+# Check duplicate records
+print("\nEXACT DUPLICATE ROWS:", df.duplicated().sum())
+
+# Check repeated PO line and quantity type combinations
+print(
+    "\nDUPLICATE PO LINE + QUANTITY TYPE COMBINATIONS:",
+    df.duplicated(
+        subset=["PO_Line_ID", "Quantity_Type"]
+    ).sum()
+)
+
+# Check quantity statistics
+print("\nQUANTITY STATISTICS")
+print(df["Quantity"].describe())
+
+# Check zero and negative quantities
+print("\nZERO QUANTITIES:", (df["Quantity"] == 0).sum())
+print("NEGATIVE QUANTITIES:", (df["Quantity"] < 0).sum())
+
+print("\nInvestigation completed.")
+
+
+
+
+============================================================
+FILE: 15_Quantity_Reconciliation.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+
+df = pd.read_excel(
+    file_path,
+    sheet_name="Quantity_Log"
+)
+
+print("=" * 65)
+print("QUANTITY RECONCILIATION INVESTIGATION")
+print("=" * 65)
+
+# Standardize category names temporarily for investigation
+df["Quantity_Type"] = (
+    df["Quantity_Type"].str.strip().str.title()
+)
+
+# Check zero quantities by category
+print("\nZERO QUANTITIES BY CATEGORY")
+
+zero_counts = df[df["Quantity"] == 0].groupby(
+    "Quantity_Type"
+).size()
+
+print(zero_counts)
+
+# Convert the quantity data into one row per PO line
+pivot = df.pivot(
+    index="PO_Line_ID",
+    columns="Quantity_Type",
+    values="Quantity"
+)
+
+print("\nQUANTITY RECORD COMPLETENESS")
+print("Total PO lines:", len(pivot))
+print("Missing Ordered:", pivot["Ordered"].isna().sum())
+print("Missing Received:", pivot["Received"].isna().sum())
+print("Missing Rejected:", pivot["Rejected"].isna().sum())
+
+# Check quantity reconciliation
+pivot["Expected_Total"] = (
+    pivot["Received"] + pivot["Rejected"]
+)
+
+pivot["Difference"] = (
+    pivot["Ordered"] - pivot["Expected_Total"]
+)
+
+mismatches = pivot[pivot["Difference"] != 0]
+
+print("\nQUANTITY RECONCILIATION")
+print("Matching PO lines:", len(pivot) - len(mismatches))
+print("Mismatched PO lines:", len(mismatches))
+
+if len(mismatches) > 0:
+    print("\nMISMATCH EXAMPLES")
+    print(
+        mismatches[
+            [
+                "Ordered",
+                "Received",
+                "Rejected",
+                "Expected_Total",
+                "Difference"
+            ]
+        ].head(15).to_string()
+    )
+
+# Check zero quantity PO lines
+zero_lines = pivot[
+    (pivot["Ordered"] == 0)
+    | (pivot["Received"] == 0)
+    | (pivot["Rejected"] == 0)
+]
+
+print("\nPO LINES WITH AT LEAST ONE ZERO QUANTITY:")
+print(len(zero_lines))
+
+print("\nInvestigation completed.")
+
+
+
+
+============================================================
+FILE: 16_Quantity_Mismatch_Analysis.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+
+df = pd.read_excel(file_path, sheet_name="Quantity_Log")
+
+df["Quantity_Type"] = df["Quantity_Type"].str.strip().str.title()
+
+pivot = df.pivot(
+    index="PO_Line_ID",
+    columns="Quantity_Type",
+    values="Quantity"
+)
+
+pivot["Difference"] = (
+    pivot["Ordered"] - pivot["Received"] - pivot["Rejected"]
+)
+
+print("=" * 60)
+print("QUANTITY MISMATCH ANALYSIS")
+print("=" * 60)
+
+print("\nDIFFERENCE DISTRIBUTION")
+print(pivot["Difference"].value_counts().sort_index())
+
+print("\nMISMATCH SUMMARY")
+print("Positive differences:", (pivot["Difference"] > 0).sum())
+print("Negative differences:", (pivot["Difference"] < 0).sum())
+print("Zero differences:", (pivot["Difference"] == 0).sum())
+
+print("\nLARGEST POSITIVE DIFFERENCES")
+print(
+    pivot.sort_values("Difference", ascending=False)
+    [["Ordered", "Received", "Rejected", "Difference"]]
+    .head(10).to_string()
+)
+
+print("\nLARGEST NEGATIVE DIFFERENCES")
+print(
+    pivot.sort_values("Difference")
+    [["Ordered", "Received", "Rejected", "Difference"]]
+    .head(10).to_string()
+)
+
+print("\nInvestigation completed.")
+
+
+
+============================================================
+FILE: 17_Quantity_Status_Investigation.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+
+# Load procurement data
+h1 = pd.read_excel(file_path, sheet_name="Procurement_H1")
+h2 = pd.read_excel(file_path, sheet_name="Procurement_H2")
+
+procurement = pd.concat([h1, h2], ignore_index=True)
+
+# Load quantity data
+quantity = pd.read_excel(file_path, sheet_name="Quantity_Log")
+
+quantity["Quantity_Type"] = (
+    quantity["Quantity_Type"].str.strip().str.title()
+)
+
+pivot = quantity.pivot(
+    index="PO_Line_ID",
+    columns="Quantity_Type",
+    values="Quantity"
+).reset_index()
+
+pivot["Difference"] = (
+    pivot["Ordered"] - pivot["Received"] - pivot["Rejected"]
+)
+
+# Join procurement status
+result = pivot.merge(
+    procurement[
+        ["PO_Line_ID", "PO_Status", "Supplier_ID"]
+    ],
+    on="PO_Line_ID",
+    how="left"
+)
+
+print("=" * 65)
+print("QUANTITY AND PROCUREMENT STATUS INVESTIGATION")
+print("=" * 65)
+
+print("\nPROCUREMENT STATUS COUNTS")
+print(result["PO_Status"].value_counts(dropna=False))
+
+print("\nRECONCILIATION BY PROCUREMENT STATUS")
+print(
+    result.groupby("PO_Status")["Difference"]
+    .agg(["count", "mean", "min", "max"])
+)
+
+print("\nZERO RECEIVED AND REJECTED BY STATUS")
+print(
+    result[
+        (result["Received"] == 0) &
+        (result["Rejected"] == 0)
+    ]["PO_Status"].value_counts(dropna=False)
+)
+
+print("\nFULLY RECEIVED BUT ALSO REJECTED")
+print(
+    result[
+        (result["Received"] == result["Ordered"]) &
+        (result["Rejected"] > 0)
+    ][["PO_Status"]].value_counts(dropna=False)
+)
+
+print("\nInvestigation completed.")
+
+
+
+
+============================================================
+FILE: 18_Received_Rejected_Analysis.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+
+quantity = pd.read_excel(
+    file_path,
+    sheet_name="Quantity_Log"
+)
+
+h1 = pd.read_excel(file_path, sheet_name="Procurement_H1")
+h2 = pd.read_excel(file_path, sheet_name="Procurement_H2")
+
+procurement = pd.concat([h1, h2], ignore_index=True)
+
+quantity["Quantity_Type"] = (
+    quantity["Quantity_Type"].str.strip().str.title()
+)
+
+pivot = quantity.pivot(
+    index="PO_Line_ID",
+    columns="Quantity_Type",
+    values="Quantity"
+).reset_index()
+
+result = pivot.merge(
+    procurement[["PO_Line_ID", "PO_Status"]],
+    on="PO_Line_ID",
+    how="left"
+)
+
+# Compare received quantity with ordered quantity
+result["Received_vs_Ordered"] = "Equal"
+
+result.loc[
+    result["Received"] < result["Ordered"],
+    "Received_vs_Ordered"
+] = "Less"
+
+result.loc[
+    result["Received"] > result["Ordered"],
+    "Received_vs_Ordered"
+] = "Greater"
+
+print("=" * 65)
+print("RECEIVED AND REJECTED QUANTITY ANALYSIS")
+print("=" * 65)
+
+print("\nRECEIVED VS ORDERED")
+print(result["Received_vs_Ordered"].value_counts())
+
+print("\nRECEIVED VS ORDERED BY PROCUREMENT STATUS")
+print(pd.crosstab(
+    result["PO_Status"],
+    result["Received_vs_Ordered"]
+))
+
+print("\nREJECTED QUANTITY STATISTICS")
+print(result["Rejected"].describe())
+
+print("\nREJECTED QUANTITY BY PROCUREMENT STATUS")
+print(
+    result.groupby("PO_Status")["Rejected"]
+    .agg(["count", "sum", "mean", "max"])
+)
+
+print("\nCLOSED ORDERS WITH RECEIVED = ORDERED AND REJECTED > 0")
+
+examples = result[
+    (result["PO_Status"].str.strip().str.lower() == "closed") &
+    (result["Received"] == result["Ordered"]) &
+    (result["Rejected"] > 0)
+]
+
+print(
+    examples[
+        ["PO_Line_ID", "Ordered", "Received", "Rejected"]
+    ].head(15).to_string(index=False)
+)
+
+print("\nInvestigation completed.")
+
+
+
+============================================================
+FILE: 19_Zero_Quantity_Investigation.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+
+# Load procurement sheets
+h1 = pd.read_excel(file_path, sheet_name="Procurement_H1")
+h2 = pd.read_excel(file_path, sheet_name="Procurement_H2")
+
+# Combine and remove exact duplicate rows for investigation
+procurement = pd.concat([h1, h2], ignore_index=True)
+procurement = procurement.drop_duplicates()
+
+# Normalize status capitalization temporarily
+procurement["PO_Status"] = (
+    procurement["PO_Status"].str.strip().str.title()
+)
+
+# Load quantity data
+quantity = pd.read_excel(
+    file_path,
+    sheet_name="Quantity_Log"
+)
+
+quantity["Quantity_Type"] = (
+    quantity["Quantity_Type"].str.strip().str.title()
+)
+
+# Reshape quantity records
+pivot = quantity.pivot(
+    index="PO_Line_ID",
+    columns="Quantity_Type",
+    values="Quantity"
+).reset_index()
+
+# Join procurement status
+result = pivot.merge(
+    procurement[["PO_Line_ID", "PO_Status"]],
+    on="PO_Line_ID",
+    how="left",
+    validate="one_to_one"
+)
+
+print("=" * 65)
+print("ZERO QUANTITY INVESTIGATION")
+print("=" * 65)
+
+# Zero quantities by category
+print("\nZERO QUANTITIES BY CATEGORY")
+
+for column in ["Ordered", "Received", "Rejected"]:
+    print(column, ":", (result[column] == 0).sum())
+
+# Zero quantities by procurement status
+print("\nZERO QUANTITIES BY PROCUREMENT STATUS")
+
+for column in ["Ordered", "Received", "Rejected"]:
+    print("\n", column)
+    print(
+        result[result[column] == 0]["PO_Status"]
+        .value_counts(dropna=False)
+    )
+
+# Records where both received and rejected are zero
+zero_received_rejected = result[
+    (result["Received"] == 0) &
+    (result["Rejected"] == 0)
+]
+
+print("\nZERO RECEIVED AND ZERO REJECTED")
+print("Total records:", len(zero_received_rejected))
+
+print(
+    zero_received_rejected[
+        ["PO_Line_ID", "Ordered", "Received", "Rejected", "PO_Status"]
+    ].to_string(index=False)
+)
+
+print("\nInvestigation completed.")
+
+
+
+
+============================================================
+FILE: 20_PO_Status_Investigation.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\raw\Supply_Chain_Procurement.xlsx"
+
+for sheet_name in ["Procurement_H1", "Procurement_H2"]:
+
+    df = pd.read_excel(file_path, sheet_name=sheet_name)
+
+    print("\n" + "=" * 60)
+    print("SHEET:", sheet_name)
+    print("=" * 60)
+
+    print("\nOriginal PO Status Values:")
+    print(df["PO_Status"].value_counts(dropna=False))
+
+    print("\nStandardized PO Status Values:")
+    print(
+        df["PO_Status"]
+        .str.strip()
+        .str.title()
+        .value_counts(dropna=False)
+    )
+
+print("\nPO Status investigation completed.")
+
+
+
+============================================================
+FILE: 21_Standardize_PO_Status.py
+============================================================
+
+
+import pandas as pd
+
+input_file = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\cleaned\Supply_Chain_Procurement_Cleaned_v3.xlsx"
+
+output_file = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\cleaned\Supply_Chain_Procurement_Cleaned_v4.xlsx"
+
+sheets = pd.read_excel(input_file, sheet_name=None)
+
+for sheet_name in ["Procurement_H1", "Procurement_H2"]:
+
+    df = sheets[sheet_name].copy()
+
+    df["PO_Status"] = (
+        df["PO_Status"].str.strip().str.title()
+    )
+
+    sheets[sheet_name] = df
+
+    print("\n", sheet_name)
+    print(df["PO_Status"].value_counts())
+
+with pd.ExcelWriter(output_file, engine="openpyxl") as writer:
+
+    for sheet_name, df in sheets.items():
+        df.to_excel(writer, sheet_name=sheet_name, index=False)
+
+print("\nPO STATUS STANDARDIZATION COMPLETED")
+print("New workbook:", output_file)
+
+
+
+
+============================================================
+FILE: 22_Numeric_Column_Validation.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\cleaned\Supply_Chain_Procurement_Cleaned_v4.xlsx"
+
+# Numeric columns to validate in each sheet
+numeric_columns = {
+    "Procurement_H1": [
+        "Contract_Unit_Price_INR",
+        "Actual_Unit_Price_INR"
+    ],
+    "Procurement_H2": [
+        "Contract_Unit_Price_INR",
+        "Actual_Unit_Price_INR"
+    ],
+    "Supplier_Risk_Rating": [
+        "Supplier_Rating",
+        "Quality_Score",
+        "Delivery_Score",
+        "Financial_Stability_Score"
+    ],
+    "Product_Master": [
+        "Unit_Weight_Kg",
+        "Standard_Cost_INR"
+    ],
+    "Warehouse_Master": [
+        "Capacity_Tonnes"
+    ],
+    "Quantity_Log": [
+        "Quantity"
+    ],
+    "Logistics_Shipments": [
+        "Distance_KM",
+        "Freight_Cost_INR"
+    ],
+    "Carrier_Master": [
+        "SLA_On_Time_Target",
+        "Contract_Rate_Index"
+    ],
+    "Procurement_Targets": [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    ]
+}
+
+print("=" * 70)
+print("NUMERIC COLUMN VALIDATION")
+print("=" * 70)
+
+for sheet_name, columns in numeric_columns.items():
+
+    df = pd.read_excel(file_path, sheet_name=sheet_name)
+
+    print("\n" + "=" * 60)
+    print("SHEET:", sheet_name)
+    print("=" * 60)
+
+    for column in columns:
+
+        values = df[column]
+
+        converted = pd.to_numeric(
+            values,
+            errors="coerce"
+        )
+
+        invalid = values.notna() & converted.isna()
+
+        print("\nCOLUMN:", column)
+        print("Data type:", values.dtype)
+        print("Total records:", len(values))
+        print("Missing values:", values.isna().sum())
+        print("Invalid text values:", invalid.sum())
+        print("Zero values:", (converted == 0).sum())
+        print("Negative values:", (converted < 0).sum())
+
+        if converted.notna().any():
+            print("Minimum:", converted.min())
+            print("Maximum:", converted.max())
+
+        if invalid.any():
+            print("Invalid examples:")
+            print(values[invalid].head(10).tolist())
+
+print("\nNUMERIC VALIDATION COMPLETED")
+
+
+
+
+============================================================
+FILE: 23_Zero_Value_Investigation.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics\Dataset\cleaned\Supply_Chain_Procurement_Cleaned_v4.xlsx"
+
+# 1. Investigate zero freight costs
+shipments = pd.read_excel(
+    file_path,
+    sheet_name="Logistics_Shipments"
+)
+
+print("=" * 60)
+print("ZERO FREIGHT COST INVESTIGATION")
+print("=" * 60)
+
+zero_freight = shipments[
+    shipments["Freight_Cost_INR"] == 0
+]
+
+print("Zero freight records:", len(zero_freight))
+
+print("\nBy shipment status:")
+print(zero_freight["Shipment_Status"].value_counts())
+
+print("\nZero freight shipment details:")
+print(
+    zero_freight[
+        [
+            "Shipment_ID",
+            "PO_Line_ID",
+            "Shipment_Status",
+            "Transport_Mode",
+            "Carrier_ID",
+            "Freight_Cost_INR"
+        ]
+    ].to_string(index=False)
+)
+
+# 2. Investigate zero procurement target
+targets = pd.read_excel(
+    file_path,
+    sheet_name="Procurement_Targets"
+)
+
+print("\n" + "=" * 60)
+print("ZERO PROCUREMENT TARGET INVESTIGATION")
+print("=" * 60)
+
+zero_august = targets[targets["Aug"] == 0]
+
+print("Zero August targets:", len(zero_august))
+
+print("\nAffected product categories:")
+print(
+    zero_august[
+        ["Product_Category", "Jul", "Aug", "Sep"]
+    ].to_string(index=False)
+)
+
+print("\nInvestigation completed.")
+
+
+
+============================================================
+FILE: 24_Date_DataType_Validation.py
+============================================================
+
+
+import pandas as pd
+
+file_path = (
+    r"Dataset\cleaned\Supply_Chain_Procurement_Cleaned_v4.xlsx"
+)
+
+date_columns = {
+    "Supplier_Master": ["Contract_Start", "Contract_End"],
+    "Supplier_Risk_Rating": ["Last_Assessment_Date"]
+}
+
+excel_file = pd.ExcelFile(file_path)
+
+for sheet, columns in date_columns.items():
+    df = pd.read_excel(file_path, sheet_name=sheet)
+
+    print("\n" + "=" * 60)
+    print(f"SHEET: {sheet}")
+    print("=" * 60)
+
+    for column in columns:
+        print(f"\nColumn: {column}")
+        print("Data type:", df[column].dtype)
+        print("Missing values:", df[column].isna().sum())
+
+        dates = pd.to_datetime(df[column], errors="coerce")
+
+        invalid = df[column].notna() & dates.isna()
+
+        print("Invalid dates:", invalid.sum())
+
+        if dates.notna().any():
+            print("Earliest date:", dates.min())
+            print("Latest date:", dates.max())
+
+    if sheet == "Supplier_Master":
+        start = pd.to_datetime(df["Contract_Start"], errors="coerce")
+        end = pd.to_datetime(df["Contract_End"], errors="coerce")
+
+        invalid_sequence = (start > end).sum()
+
+        print("\nContract end before contract start:", invalid_sequence)
+
+print("\nDate validation completed.")
+
+
+
+============================================================
+FILE: 25_Foreign_Key_Validation.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"Dataset\cleaned\Supply_Chain_Procurement_Cleaned_v4.xlsx"
+
+# Load required sheets
+proc_h1 = pd.read_excel(file_path, sheet_name="Procurement_H1")
+proc_h2 = pd.read_excel(file_path, sheet_name="Procurement_H2")
+
+procurement = pd.concat([proc_h1, proc_h2], ignore_index=True)
+
+quantity = pd.read_excel(file_path, sheet_name="Quantity_Log")
+shipments = pd.read_excel(file_path, sheet_name="Logistics_Shipments")
+
+suppliers = pd.read_excel(file_path, sheet_name="Supplier_Master")
+products = pd.read_excel(file_path, sheet_name="Product_Master")
+warehouses = pd.read_excel(file_path, sheet_name="Warehouse_Master")
+buyers = pd.read_excel(file_path, sheet_name="Buyer_Master")
+carriers = pd.read_excel(file_path, sheet_name="Carrier_Master")
+
+print("=" * 65)
+print("FOREIGN KEY VALIDATION")
+print("=" * 65)
+
+def check_relationship(child_df, child_column, parent_df, parent_column, relationship):
+    child_ids = set(child_df[child_column].dropna())
+    parent_ids = set(parent_df[parent_column].dropna())
+
+    missing_ids = child_ids - parent_ids
+
+    print(f"\n{relationship}")
+    print("Unique IDs in transaction table:", len(child_ids))
+    print("Unique IDs in master table:", len(parent_ids))
+    print("Unmatched IDs:", len(missing_ids))
+
+    if missing_ids:
+        print("Unmatched values:", sorted(missing_ids))
+    else:
+        print("Result: PASS")
+
+
+# Procurement relationships
+check_relationship(procurement, "Supplier_ID", suppliers, "Supplier_ID",
+                   "Supplier_ID -> Supplier_Master")
+
+check_relationship(procurement, "Product_ID", products, "Product_ID",
+                   "Product_ID -> Product_Master")
+
+check_relationship(procurement, "Warehouse_ID", warehouses, "Warehouse_ID",
+                   "Warehouse_ID -> Warehouse_Master")
+
+check_relationship(procurement, "Buyer_ID", buyers, "Buyer_ID",
+                   "Buyer_ID -> Buyer_Master")
+
+# Quantity and shipment relationships
+check_relationship(quantity, "PO_Line_ID", procurement, "PO_Line_ID",
+                   "Quantity_Log -> Procurement")
+
+check_relationship(shipments, "PO_Line_ID", procurement, "PO_Line_ID",
+                   "Logistics_Shipments -> Procurement")
+
+# Shipment master relationships
+check_relationship(shipments, "Destination_Warehouse_ID",
+                   warehouses, "Warehouse_ID",
+                   "Destination_Warehouse_ID -> Warehouse_Master")
+
+check_relationship(shipments, "Carrier_ID", carriers, "Carrier_ID",
+                   "Carrier_ID -> Carrier_Master")
+
+
+# Check duplicate primary keys in master tables
+print("\n" + "=" * 65)
+print("MASTER TABLE PRIMARY KEY VALIDATION")
+print("=" * 65)
+
+master_tables = {
+    "Supplier_Master": (suppliers, "Supplier_ID"),
+    "Product_Master": (products, "Product_ID"),
+    "Warehouse_Master": (warehouses, "Warehouse_ID"),
+    "Buyer_Master": (buyers, "Buyer_ID"),
+    "Carrier_Master": (carriers, "Carrier_ID")
+}
+
+for table_name, (df, key) in master_tables.items():
+    duplicates = df[key].duplicated().sum()
+
+    print(f"\n{table_name}")
+    print("Duplicate primary keys:", duplicates)
+    print("Result:", "PASS" if duplicates == 0 else "CHECK")
+
+print("\nForeign key validation completed.")
+
+
+
+
+============================================================
+FILE: 26_Final_Data_Quality_Check.py
+============================================================
+
+
+import pandas as pd
+
+file_path = r"Dataset\cleaned\Supply_Chain_Procurement_Cleaned_v4.xlsx"
+
+expected_sheets = [
+    "Procurement_H1",
+    "Procurement_H2",
+    "Supplier_Master",
+    "Supplier_Risk_Rating",
+    "Product_Master",
+    "Warehouse_Master",
+    "Buyer_Master",
+    "Quantity_Log",
+    "Logistics_Shipments",
+    "Carrier_Master",
+    "Procurement_Targets",
+    "README"
+]
+
+print("=" * 65)
+print("FINAL DATA QUALITY VALIDATION")
+print("=" * 65)
+
+# 1. Check workbook sheets
+excel = pd.ExcelFile(file_path)
+actual_sheets = excel.sheet_names
+
+print("\n1. WORKBOOK SHEET VALIDATION")
+print("Expected sheets:", len(expected_sheets))
+print("Actual sheets:", len(actual_sheets))
+print("Missing sheets:", set(expected_sheets) - set(actual_sheets))
+print("Unexpected sheets:", set(actual_sheets) - set(expected_sheets))
+
+# 2. Load procurement data
+h1 = pd.read_excel(file_path, sheet_name="Procurement_H1")
+h2 = pd.read_excel(file_path, sheet_name="Procurement_H2")
+
+procurement = pd.concat([h1, h2], ignore_index=True)
+
+print("\n2. PROCUREMENT RECORD VALIDATION")
+print("H1 records:", len(h1))
+print("H2 records:", len(h2))
+print("Total records:", len(procurement))
+print("Unique PO_Line_IDs:", procurement["PO_Line_ID"].nunique())
+print("Duplicate PO_Line_IDs:", procurement["PO_Line_ID"].duplicated().sum())
+
+# 3. Check exact duplicate rows in all data sheets
+print("\n3. EXACT DUPLICATE ROW VALIDATION")
+
+data_sheets = [s for s in expected_sheets if s != "README"]
+
+for sheet in data_sheets:
+    df = pd.read_excel(file_path, sheet_name=sheet)
+    duplicates = df.duplicated().sum()
+
+    print(f"{sheet}: {duplicates} exact duplicate rows")
+
+# 4. Check expected missing values
+print("\n4. MISSING VALUE VALIDATION")
+
+for sheet in ["Procurement_H1", "Procurement_H2"]:
+    df = pd.read_excel(file_path, sheet_name=sheet)
+    print(f"\n{sheet}")
+    print(df.isna().sum()[df.isna().sum() > 0])
+
+shipments = pd.read_excel(file_path, sheet_name="Logistics_Shipments")
+
+print("\nLogistics_Shipments")
+print(shipments.isna().sum()[shipments.isna().sum() > 0])
+
+# 5. Check procurement status counts
+print("\n5. PROCUREMENT STATUS VALIDATION")
+
+print(
+    procurement["PO_Status"]
+    .value_counts(dropna=False)
+)
+
+# 6. Check important data types
+print("\n6. DATA TYPE VALIDATION")
+
+checks = {
+    "Procurement_H1": [
+        "Order_Date",
+        "Promised_Date",
+        "Contract_Unit_Price_INR",
+        "Actual_Unit_Price_INR"
+    ],
+    "Supplier_Master": [
+        "Contract_Start",
+        "Contract_End"
+    ],
+    "Supplier_Risk_Rating": [
+        "Last_Assessment_Date"
+    ],
+    "Logistics_Shipments": [
+        "Dispatch_Date",
+        "Actual_Delivery_Date",
+        "Distance_KM",
+        "Freight_Cost_INR"
+    ],
+    "Quantity_Log": ["Quantity"]
+}
+
+for sheet, columns in checks.items():
+    df = pd.read_excel(file_path, sheet_name=sheet)
+
+    print(f"\n{sheet}")
+    for column in columns:
+        print(f"{column}: {df[column].dtype}")
+
+print("\n" + "=" * 65)
+print("FINAL VALIDATION SCRIPT COMPLETED")
+print("=" * 65)
+
+
+
+============================================================
+FILE: 27_Export_Cleaned_Data_To_CSV.py
+============================================================
+
+
+import pandas as pd
+from pathlib import Path
+
+project_path = Path(
+    r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics"
+)
+
+input_file = (
+    project_path / "Dataset" / "cleaned"
+    / "Supply_Chain_Procurement_Cleaned_v4.xlsx"
+)
+
+output_folder = project_path / "SQL_Analysis" / "CSV_Import"
+output_folder.mkdir(parents=True, exist_ok=True)
+
+# Combine the two procurement sheets
+h1 = pd.read_excel(input_file, sheet_name="Procurement_H1")
+h2 = pd.read_excel(input_file, sheet_name="Procurement_H2")
+
+procurement = pd.concat([h1, h2], ignore_index=True)
+
+procurement.to_csv(
+    output_folder / "Procurement.csv",
+    index=False,
+    encoding="utf-8-sig"
+)
+
+# Export the remaining nine tables
+sheets = [
+    "Supplier_Master",
+    "Supplier_Risk_Rating",
+    "Product_Master",
+    "Warehouse_Master",
+    "Buyer_Master",
+    "Carrier_Master",
+    "Quantity_Log",
+    "Logistics_Shipments",
+    "Procurement_Targets"
+]
+
+for sheet in sheets:
+    df = pd.read_excel(input_file, sheet_name=sheet)
+
+    df.to_csv(
+        output_folder / f"{sheet}.csv",
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    print(f"{sheet}: {len(df)} records exported")
+
+print("\nProcurement:", len(procurement), "records")
+print("Total CSV files: 10")
+print("Output:", output_folder)
+
+
+
+============================================================
+FILE: 28_Import_CSV_To_SQLite.py
+============================================================
+
+
+import csv
+import sqlite3
+from pathlib import Path
+
+project_path = Path(
+    r"C:\Users\user\OneDrive\Documents\Data Analyst\Projects\Supply_Chain_Analytics"
+)
+
+database_path = (
+    project_path / "SQL_Analysis" / "supply_chain_analysis.db"
+)
+
+csv_folder = project_path / "SQL_Analysis" / "CSV_Import"
+
+# Import in foreign-key dependency order
+import_order = [
+    "Supplier_Master",
+    "Product_Master",
+    "Warehouse_Master",
+    "Buyer_Master",
+    "Carrier_Master",
+    "Supplier_Risk_Rating",
+    "Procurement",
+    "Quantity_Log",
+    "Logistics_Shipments",
+    "Procurement_Targets"
+]
+
+connection = sqlite3.connect(database_path)
+connection.execute("PRAGMA foreign_keys = ON")
+
+try:
+    cursor = connection.cursor()
+
+    # Check that all destination tables are empty
+    for table in import_order:
+        count = cursor.execute(
+            f'SELECT COUNT(*) FROM "{table}"'
+        ).fetchone()[0]
+
+        if count != 0:
+            raise ValueError(
+                f"{table} already contains {count} records. "
+                "Import stopped to avoid duplicate data."
+            )
+
+    print("Starting CSV import...\n")
+
+    for table in import_order:
+        csv_path = csv_folder / f"{table}.csv"
+
+        with open(csv_path, "r", encoding="utf-8-sig", newline="") as file:
+            reader = csv.DictReader(file)
+
+            csv_columns = reader.fieldnames
+            table_columns = [
+                row[1] for row in cursor.execute(
+                    f'PRAGMA table_info("{table}")'
+                ).fetchall()
+            ]
+
+            if csv_columns != table_columns:
+                raise ValueError(
+                    f"Column mismatch in {table}. "
+                    f"CSV: {csv_columns}, Database: {table_columns}"
+                )
+
+            placeholders = ", ".join(["?"] * len(csv_columns))
+            columns_sql = ", ".join(
+                f'"{column}"' for column in csv_columns
+            )
+
+            insert_sql = (
+                f'INSERT INTO "{table}" ({columns_sql}) '
+                f'VALUES ({placeholders})'
+            )
+
+            rows = [
+                tuple(value if value != "" else None for value in row.values())
+                for row in reader
+            ]
+
+            cursor.executemany(insert_sql, rows)
+
+        print(f"{table}: {len(rows)} records imported")
+
+    # Check foreign-key integrity
+    violations = cursor.execute(
+        "PRAGMA foreign_key_check"
+    ).fetchall()
+
+    if violations:
+        raise ValueError(f"Foreign-key violations found: {violations}")
+
+    connection.commit()
+
+    print("\nAll 10 tables imported successfully.")
+    print("Foreign-key check: Passed")
+
+except Exception as error:
+    connection.rollback()
+    print("\nImport failed. Changes rolled back.")
+    print("Error:", error)
+
+finally:
+    connection.close()
+

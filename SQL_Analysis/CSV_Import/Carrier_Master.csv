@@ -1,0 +1,9 @@
+﻿Carrier_ID,Carrier_Name,Mode_Specialization,SLA_On_Time_Target,Contract_Rate_Index
+CAR01,BlueDart Freight,Air/Road,0.94,1.2
+CAR02,Delhivery B2B,Road,0.91,1.0
+CAR03,TCI Express,Road/Rail,0.92,0.96
+CAR04,VRL Logistics,Road,0.89,0.88
+CAR05,Safexpress,Road,0.93,1.04
+CAR06,GATI Industrial,Road/Air,0.9,1.08
+CAR07,RailCargo Connect,Rail,0.87,0.82
+CAR08,SwiftHaul Logistics,Road/Rail,0.88,0.9
